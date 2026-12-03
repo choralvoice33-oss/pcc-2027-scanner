@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PCC 2027 - Scanner Panitia</title>
+  <script src="https://unpkg.com/html5-qrcode"></script>
+
+  <style>
+    body {
+      margin: 0;
+      padding: 25px 15px;
+      font-family: Arial, sans-serif;
+      background: #101820;
+      color: white;
+      text-align: center;
+    }
+
+    .container {
+      max-width: 450px;
+      margin: auto;
+      background: #182735;
+      padding: 25px;
+      border-radius: 18px;
+    }
+
+    h1 { color: #e5c98b; }
+
+    input, button {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 14px;
+      margin-top: 12px;
+      border-radius: 9px;
+      font-size: 16px;
+    }
+
+    input {
+      border: 1px solid #777;
+    }
+
+    button {
+      border: none;
+      background: #c9a65b;
+      color: #101820;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    #scannerArea, #logoutBtn {
+      display: none;
+    }
+
+    #reader {
+      margin-top: 20px;
+      background: white;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    #result {
+      margin-top: 20px;
+      padding: 15px;
+      border-radius: 9px;
+      background: #263b4b;
+      line-height: 1.6;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <h1>PCC 2027</h1>
+    <p>OFFICIAL TICKET CHECK-IN</p>
+
+    <div id="loginArea">
+      <h3>LOGIN PANITIA</h3>
+      <input
+        type="password"
+        id="kodeAkses"
+        placeholder="Masukkan kode akses panitia"
+      >
+      <button onclick="login()">MASUK</button>
+    </div>
+
+    <div id="scannerArea">
+      <h3 id="namaPanitia"></h3>
+      <button onclick="startScanner()">AKTIFKAN KAMERA</button>
+      <div id="reader"></div>
+      <div id="result">Scanner siap digunakan.</div>
+      <button id="logoutBtn" onclick="logout()">KELUAR</button>
+    </div>
+  </div>
+
+<script>
+const API_URL = "https://pcc-2027-api.choralvoice33.workers.dev/";
+
+let sessionToken = "";
+let html5QrCode = null;
+let processing = false;
+
+async function apiRequest(data) {
+  const response = await fetch(API_URL, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify(data)
+  });
+
+  return await response.json();
+}
+
+async function login() {
+  const kode = document.getElementById("kodeAkses").value.trim();
+
+  if (!kode) {
+    alert("Masukkan kode akses terlebih dahulu.");
+    return;
+  }
+
+  try {
+    const result = await apiRequest({
+      action: "login",
+      kodeAkses: kode
+    });
+
+    if (!result.success) {
+      alert(result.message || "Login gagal.");
+      return;
+    }
+
+    sessionToken = result.sessionToken;
+
+    document.getElementById("loginArea").style.display = "none";
+    document.getElementById("scannerArea").style.display = "block";
+    document.getElementById("logoutBtn").style.display = "block";
+    document.getElementById("namaPanitia").textContent =
+      "Panitia: " + result.nama;
+
+  } catch (error) {
+    alert("Gagal terhubung ke server. Periksa koneksi internet.");
+  }
+}
+
+async function startScanner() {
+  if (html5QrCode) return;
+
+  html5QrCode = new Html5Qrcode("reader");
+
+  try {
+    await html5QrCode.start(
+      { facingMode: "environment" },
+      { fps: 10, qrbox: { width: 250, height: 250 } },
+      async (decodedText) => {
+        if (processing) return;
+        processing = true;
+
+        let ticketToken = decodedText;
+
+        try {
+          const url = new URL(decodedText);
+          ticketToken = url.searchParams.get("token") || decodedText;
+        } catch (e) {}
+
+        document.getElementById("result").textContent =
+          "Memeriksa tiket...";
+
+        try {
+          const result = await apiRequest({
+            action: "checkin",
+            sessionToken: sessionToken,
+            ticketToken: ticketToken
+          });
+
+          document.getElementById("result").textContent =
+            result.message || (result.success ? "Check-in berhasil." : "Tiket tidak valid.");
+
+          if (result.success) {
+            document.getElementById("result").innerHTML =
+              "<strong>CHECK-IN BERHASIL</strong><br>" +
+              "Nama: " + (result.nama || "-") + "<br>" +
+              "ID: " + (result.ticketId || "-");
+          }
+
+        } catch (error) {
+          document.getElementById("result").textContent =
+            "Gagal menghubungi server.";
+        }
+
+        setTimeout(() => {
+          processing = false;
+        }, 2500);
+      }
+    );
+
+  } catch (error) {
+    html5QrCode = null;
+    alert("Kamera tidak dapat diaktifkan: " + error);
+  }
+}
+
+async function logout() {
+  if (html5QrCode) {
+    try {
+      await html5QrCode.stop();
+      html5QrCode.clear();
+    } catch (e) {}
+  }
+
+  html5QrCode = null;
+  sessionToken = "";
+  processing = false;
+
+  document.getElementById("scannerArea").style.display = "none";
+  document.getElementById("loginArea").style.display = "block";
+  document.getElementById("kodeAkses").value = "";
+}
+</script>
+</body>
+</html>
