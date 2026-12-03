@@ -192,12 +192,19 @@ async function startScanner() {
           document.getElementById("result").textContent =
             result.message || (result.success ? "Check-in berhasil." : "Tiket tidak valid.");
 
-          if (result.success) {
-            document.getElementById("result").innerHTML =
-              "<strong>CHECK-IN BERHASIL</strong><br>" +
-              "Nama: " + (result.nama || "-") + "<br>" +
-              "ID: " + (result.ticketId || "-");
-          }
+         if (result.success) {
+  const kategori = (result.kategori || "-").toUpperCase();
+
+  document.getElementById("result").innerHTML =
+    "<strong>CHECK-IN BERHASIL!</strong><br><br>" +
+    "Nama: " + (result.nama || "-") + "<br>" +
+    "ID Tiket: " + (result.ticketId || "-") + "<br>" +
+    "Kategori: " + kategori + "<br>" +
+    (kategori === "STUDENT"
+      ? "Instansi: " + (result.instansi || "-") + "<br>"
+      : "") +
+    "Waktu: " + (result.waktu || "-");
+}
 
         } catch (error) {
           document.getElementById("result").textContent =
