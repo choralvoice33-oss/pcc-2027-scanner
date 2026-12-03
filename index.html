@@ -99,16 +99,32 @@ let sessionToken = "";
 let html5QrCode = null;
 let processing = false;
 
-async function apiRequest(data) {
-  const response = await fetch(API_URL, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify(data)
-  });
+function apiRequest(data) {
+  return new Promise((resolve, reject) => {
+    const callbackName = "pccCallback_" + Date.now();
 
-  return await response.json();
+    const params = new URLSearchParams({
+      ...data,
+      callback: callbackName
+    });
+
+    const script = document.createElement("script");
+    script.src = API_URL + "?" + params.toString();
+
+    window[callbackName] = (result) => {
+      resolve(result);
+      delete window[callbackName];
+      script.remove();
+    };
+
+    script.onerror = () => {
+      reject(new Error("Koneksi ke server gagal."));
+      delete window[callbackName];
+      script.remove();
+    };
+
+    document.body.appendChild(script);
+  });
 }
 
 async function login() {
