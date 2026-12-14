@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tes Kamera PCC 2027</title>
+  <script src="https://unpkg.com/html5-qrcode"></script>
+</head>
+<body style="font-family:Arial;text-align:center;padding:20px">
+  <h2>PCC 2027 - Tes Kamera</h2>
+  <button onclick="startCamera()">AKTIFKAN KAMERA</button>
+  <div id="reader" style="width:100%;max-width:400px;margin:20px auto"></div>
+  <p id="status">Kamera belum diaktifkan.</p>
+
+  <script>
+    let scanner;
+
+    async function startCamera() {
+      try {
+        scanner = new Html5Qrcode("reader");
+
+        await scanner.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: 250 },
+          () => {}
+        );
+
+        document.getElementById("status").textContent =
+          "KAMERA BERHASIL DIAKTIFKAN!";
+      } catch (error) {
+        document.getElementById("status").textContent =
+          "Gagal: " + error;
+      }
+    }
+  </script>
+</body>
+</html>
