@@ -212,11 +212,24 @@ async function startScanner() {
 }
 
 async function logout() {
+  const oldSessionToken = sessionToken;
+
   if (html5QrCode) {
     try {
       await html5QrCode.stop();
       html5QrCode.clear();
     } catch (e) {}
+  }
+
+  if (oldSessionToken) {
+    try {
+      await apiRequest({
+        action: "logout",
+        sessionToken: oldSessionToken
+      });
+    } catch (e) {
+      console.error("Logout server gagal:", e);
+    }
   }
 
   html5QrCode = null;
